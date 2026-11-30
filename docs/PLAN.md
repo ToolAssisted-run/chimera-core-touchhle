@@ -223,6 +223,94 @@ Patches are written with `waterbox/make-patch.py`, never with a bare
 patches touch does not end up in both. `--amend NNNN` rewrites a patch from
 the tree (its files only).
 
+### A sideways app is shown sideways (user-decided, 2026-11-29, chimera#683)
+
+A user reported that Angry Birds 1.0 is shown squeezed in Chimera, and that
+the Starting Orientation setting (app, portrait, upside-down,
+landscape-left, landscape-right) changes nothing, while touchHLE on its own
+shows the app sideways and right. The owner decided on 2026-11-29:
+investigate and fix.
+
+What was found:
+
+- **The picture was right; the shape Chimera showed it at was not.** The
+  core draws a sideways app as touchHLE does: the screen OSMesa draws into
+  is 480x320 for a landscape orientation, the app's picture is turned into
+  it by touchHLE's own rotation matrix, and the core reports 480x320 every
+  frame. Upstream's window does the same: it opens a 480x320 window for a
+  landscape orientation. But the package declares a virtual size of
+  320x480, and Chimera shows every picture at the package's virtual size
+  when the core gives no display aspect of its own
+  (`ce_session_virtual_width` and `SessionViewModel::shownSize`). So a
+  480x320 picture was shown in an upright 320x480 frame, squeezed.
+- **Why the setting seemed to change nothing.** The setting does reach
+  touchHLE (`--landscape-left` and the others, applied after touchHLE's own
+  per-app options, as upstream's command line is), but every orientation
+  was shown in the same squeezed frame. And for an app that asks for a
+  sideways screen in its Info.plist (UIInterfaceOrientation, as Tony Hawk's
+  Pro Skater 2 does), "app", "portrait" and the app's own side give the
+  same picture: touchHLE has no option that forces portrait, and with none
+  it follows the app (upstream's `Environment::new`). An app that turns
+  itself at run time with setStatusBarOrientation (Castle of Magic) also
+  overrides the starting orientation. That is upstream's behaviour, kept.
+- **The fix**: the core exports `GetDisplayAspectX`/`GetDisplayAspectY`,
+  the picture's own width and height, so Chimera shows every picture in its
+  own shape, square pixels. The declared virtual size stays for the time
+  before the first picture. Nothing in the machine changes: the pictures,
+  the sound and the touches are what they were; only the shape the window
+  gives the picture changes. A touch is a fraction of the picture as shown
+  (`transform_input_coords`), so with the picture shown in its true shape a
+  touch lands where it is seen, as before for an upright app.
+
+What the runs showed, natively, 900 frames each, before the fix (the
+pictures are the same after it):
+
+| app | app | portrait | upside-down | landscape-left | landscape-right |
+| --- | --- | --- | --- | --- | --- |
+| Tony Hawk's Pro Skater 2 (asks for landscape-right in Info.plist) | 480x320 | the same picture as app | 320x480, the app drawn on its side | the same picture as app | 480x320, upside down |
+| Terminator Salvation (turns itself) | 480x320 | same | same | same | same |
+| Castle of Magic (turns itself at its first frame) | 480x320 | same | same | same | same |
+
+So the setting reaches touchHLE and does what upstream's options do: it
+changes the picture only where the app does not decide for itself. Angry
+Birds 1.0 is not among the apps here and was not run; from the report
+(touchHLE alone shows it in a 480x320 window, Chimera shows it upright and
+squeezed for every orientation) it is the first case.
+
+Tested:
+
+- New gate leg "the engine: a sideways app is shown sideways": TestApp at
+  landscape-left draws 480x320 (native == sandbox, so the setting reaches
+  touchHLE), and chimera-run reports the display aspect 480:320 for it, and
+  320:480 at the default. Broken on purpose (the exports answering 320 and
+  480 whatever the picture), it failed: Chimera was told 320:480 for the 480x320 picture (the gate without the games: 19 passed, 1 failed, 1 skipped; restored: 20 passed, 0 failed, 1 skipped).
+- The machine did not change: 17 native runs of 900 frames (Tony Hawk's Pro
+  Skater 2, Terminator Salvation and Castle of Magic at each of the five
+  orientations, TestApp at two) print, before and after the fix, the same
+  digests of the picture, its size, the clock and the sound. chimera-run on
+  Tony Hawk's Pro Skater 2 reports aspect 480:320 after the fix; before it,
+  the core gave no aspect, and Chimera used the 320x480 virtual size.
+- Touches: unchanged in the machine. A touch is a fraction of the picture
+  (`Touch 1 X/Y`), turned into the app's coordinates by
+  `transform_input_coords`; the gate's Tony Hawk's Pro Skater 2 leg taps
+  ACCEPT at the bottom right of its 480x320 menu five times and reaches The
+  Hangar, natively and in the sandbox. What changes is only the window: it
+  now shows the picture in the shape the fractions are of, so a click lands
+  where it is seen.
+- The gate with the four apps here (Low Grav Racer 2 is a SKIP, as before:
+  it does not run in touchHLE 0.3.0): 29 passed, 0 failed, 1 skipped
+  (before the change: 28, 0, 1). Chimera's contract tests passed.
+
+Not tested: Angry Birds 1.0 (not here), and Chimera's window by hand: that
+the window draws a picture at the display aspect a core reports is
+Chimera's (`SessionViewModel::shownSize`), and FreeJ2ME-Plus has relied on
+it since 2026-10-17.
+
+Found on the way, not changed: the gate's "the screen moves" and "the run
+goes where it should" count distinct values of the digest line's fourth
+field, which is the clock (`time_ns=`), not the picture (`video=`, the
+fifth), so they count different times, not different pictures.
+
 ## Open questions
 
 - Rust's HashMap seeds come from getrandom: a fixed stream in the sandbox,

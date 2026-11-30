@@ -387,6 +387,21 @@ pub extern "C" fn GetVideoHeight() -> i32 {
     }
 }
 
+/// The shape the picture is shown at: its own, with square pixels
+/// (chimera#683). The package's virtual size (320x480) is only the shape
+/// before the first picture: without these two, Chimera kept that upright
+/// shape for every picture, so an app turned sideways (480x320) was shown
+/// squeezed into it, whatever the orientation.
+#[no_mangle]
+pub extern "C" fn GetDisplayAspectX() -> i32 {
+    GetVideoWidth()
+}
+
+#[no_mangle]
+pub extern "C" fn GetDisplayAspectY() -> i32 {
+    GetVideoHeight()
+}
+
 #[no_mangle]
 pub extern "C" fn GetVsyncNumerator() -> i32 {
     chimera::FRAMES_PER_SECOND as i32

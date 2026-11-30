@@ -80,7 +80,7 @@ mesa_archives="$(find "$mesa" -name '*.a' | sort | tr '\n' ' ')"
 
 exports=""
 for e in Init GetLoadError SetButton SetAxis FrameAdvance IsRunning GetFrameCount \
-	GetMachineTimeNs GetExecutedTicks GetVideoBgra GetVideoWidth GetVideoHeight GetVsyncNumerator \
+	GetMachineTimeNs GetExecutedTicks GetVideoBgra GetVideoWidth GetVideoHeight GetDisplayAspectX GetDisplayAspectY GetVsyncNumerator \
 	GetVsyncDenominator GetAudio GetAudioSampleCount GetSaveDataFileCount \
 	GetSaveDataFileName GetSaveDataFileSize GetSaveDataFileBuffer GetMemoryDomainCount \
 	GetMemoryDomainName GetMemoryDomainPtr GetMemoryDomainSize GetMemoryDomainWritable; do

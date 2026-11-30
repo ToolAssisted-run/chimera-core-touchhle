@@ -371,7 +371,9 @@ Every leg compares two runs that must agree, or checks a thing that must hold:
 - save data (SaveTest) - the export is the same in both flavours, and an app
   started from its export carries on.
 - the engine - `chimera-run` plays a tap movie on the package and its picture
-  is `run-wbx`'s byte for byte. **SKIP** without `-r` naming a checkout that
+  is `run-wbx`'s byte for byte; and TestApp at the landscape-left
+  orientation draws 480x320 and Chimera is told to show it at that shape
+  (480:320), and upright at 320:480 by default. **SKIP** without `-r` naming a checkout that
   has `chimera-run` and the package.
 - games - one group of legs for every decrypted `.ipa` in
   `tests/roms-local/`: native equals sandbox, a state moved to a fresh host

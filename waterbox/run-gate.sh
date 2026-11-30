@@ -264,6 +264,28 @@ PY
 	else
 		report FAIL "the engine: the package plays the tap movie" "see $work/engine.out"
 	fi
+	# The shape Chimera shows the picture at (chimera#683): the picture's
+	# own. The package declares a 320x480 virtual size; without the core's
+	# GetDisplayAspectX/Y every picture was shown at that upright shape, so
+	# an app turned sideways (480x320) was squeezed into it, whatever the
+	# Starting Orientation. TestApp at landscape-left must draw a 480x320
+	# picture (native == sandbox: the setting reaches touchHLE) and chimera-run
+	# must report 480:320 for it, and 320:480 at the default.
+	"$native" "$apps/TestApp.ipa" --frames 60 --digest-every 30 --setting orientation=landscape-left > "$work/land.n" 2>/dev/null
+	box "$wbx" "$core" "$apps/TestApp.ipa" --frames 60 --digest-every 30 --setting orientation=landscape-left > "$work/land.w" 2>/dev/null
+	# 60 frames with no finger down (a project with no frames runs none)
+	python3 -c "print('\\n'.join(['|' + '%5d,' * 6 % (32768, 32768, 32768, 32768, 0, 0) + '..|'] * 60))" > "$work/still.movie"
+	"$run" --new-project "$work/land.chimeraProject" "$pkg" "$apps/TestApp.ipa" "$work/still.movie" --settings '{"orientation":"landscape-left"}' > "$work/land.make.log" 2>&1
+	box "$run" --project "$work/land.chimeraProject" "$pkg" --files "$apps" --frames 60 --meta "$work/land.meta" > "$work/land.engine" 2>&1
+	"$run" --new-project "$work/up.chimeraProject" "$pkg" "$apps/TestApp.ipa" "$work/still.movie" > "$work/up.make.log" 2>&1
+	box "$run" --project "$work/up.chimeraProject" "$pkg" --files "$apps" --frames 60 --meta "$work/up.meta" > "$work/up.engine" 2>&1
+	land="$(grep '^aspect=' "$work/land.meta" 2>/dev/null)"; up="$(grep '^aspect=' "$work/up.meta" 2>/dev/null)"
+	if [ "$(digest "$work/land.n" | awk '/^frame /{print $6}' | sort -u)" = 480x320 ] && diff <(digest "$work/land.n") <(digest "$work/land.w") > /dev/null \
+		&& [ "$land" = aspect=480:320 ] && [ "$up" = aspect=320:480 ]; then
+		report PASS "the engine: a sideways app is shown sideways" "TestApp at landscape-left draws 480x320 (native == sandbox) and Chimera shows it at 480:320; upright at 320:480"
+	else
+		report FAIL "the engine: a sideways app is shown sideways" "native $(digest "$work/land.n" | awk '/^frame /{print $6}' | sort -u | tr '\n' ' ')- chimera-run ${land:-no aspect} (landscape-left), ${up:-no aspect} (default)"
+	fi
 else
 	report SKIP "the engine" "no chimera checkout with chimera-run and the package (-r)"
 fi
