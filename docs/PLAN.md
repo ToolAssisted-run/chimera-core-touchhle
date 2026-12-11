@@ -311,6 +311,17 @@ goes where it should" count distinct values of the digest line's fourth
 field, which is the clock (`time_ns=`), not the picture (`video=`, the
 fifth), so they count different times, not different pictures.
 
+## 2026-12-11 - Chimera's turbo states check
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way; each must be the
+same bytes as a state stored after the same frames drawn (the owner decided
+on 2026-12-10 that every core's test script checks this). This core has no
+`SetRenderingEnabled`: it draws every frame, so it passes as it is. The
+test script's engine leg now runs the check on the tap movie's project
+(`chimera-run --check-turbo-states 120,180,240`). The check runs with the
+core's own Mesa (software), as CI does.
+
 ## Open questions
 
 - Rust's HashMap seeds come from getrandom: a fixed stream in the sandbox,

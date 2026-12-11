@@ -264,6 +264,17 @@ PY
 	else
 		report FAIL "the engine: the package plays the tap movie" "see $work/engine.out"
 	fi
+	# A Turbo seek runs frames without drawing them and stores states on the
+	# way: each must be the same bytes as a state stored after the same frames
+	# drawn (Chimera's turbo states check). TestApp's screen moves every frame.
+	box "$run" --project "$work/tap.chimeraProject" "$pkg" --files "$apps" --check-turbo-states 120,180,240 > "$work/turbo.out" 2>&1
+	turbo_rc=$?
+	turbo="$(sed -n 's/^turbo-states frame \([0-9]*\): \(the same\|differs\).*/\1 \2/p' "$work/turbo.out" | paste -sd, -)"
+	if [ "$turbo_rc" = 0 ] && [ "$(grep -c ': the same' "$work/turbo.out")" = 3 ]; then
+		report PASS "the engine: turbo states" "states at frames 120, 180 and 240 of the tap movie are the same bytes drawn or not ($turbo)"
+	else
+		report FAIL "the engine: turbo states" "${turbo:-no answer}; see $work/turbo.out"
+	fi
 	# The shape Chimera shows the picture at (chimera#683): the picture's
 	# own. The package declares a 320x480 virtual size; without the core's
 	# GetDisplayAspectX/Y every picture was shown at that upright shape, so
